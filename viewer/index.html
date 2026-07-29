@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MFGEN Label Viewer</title>
+<style>
+  :root {
+    --bg:#0e1116; --panel:#171b22; --line:#262c36; --text:#e6e9ef; --muted:#8b94a3; --accent:#4da3ff;
+    --input:#0e1116; --hover:#1e2430; --btn:#20283a; --active:#20304a; --active-text:#cfe4ff;
+    --overlay:rgba(10,12,16,.7); --swatch-border:rgba(255,255,255,.15); --scene:#0e1116;
+  }
+  body.light {
+    --bg:#f4f6fa; --panel:#ffffff; --line:#dde2ea; --text:#1a1f28; --muted:#5b6472; --accent:#1a73e8;
+    --input:#f0f2f6; --hover:#eef2f8; --btn:#eef1f6; --active:#d9e6fb; --active-text:#12408f;
+    --overlay:rgba(255,255,255,.8); --swatch-border:rgba(0,0,0,.15); --scene:#e9edf3;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif; overflow:hidden; }
+  #app { display:flex; height:100%; }
+  #canvas-wrap { position:relative; flex:1; min-width:0; }
+  canvas { display:block; }
+  #sidebar { width:280px; background:var(--panel); border-left:1px solid var(--line);
+    display:flex; flex-direction:column; }
+  #sidebar h1 { font-size:14px; margin:0; padding:14px 16px; border-bottom:1px solid var(--line);
+    letter-spacing:.5px; font-weight:600; }
+  #sidebar h1 span { color:var(--accent); }
+  .section { padding:12px 16px; border-bottom:1px solid var(--line); }
+  .section .lbl { font-size:11px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin-bottom:8px; }
+  select { width:100%; background:var(--input); border:1px solid var(--line); color:var(--text);
+    border-radius:7px; padding:8px 10px; font-size:13px; outline:none; }
+  select:focus { border-color:var(--accent); }
+  #partlist { overflow:auto; max-height:34vh; padding:4px 12px; }
+  #pager { display:flex; align-items:center; gap:8px; padding:8px 12px; border-bottom:1px solid var(--line); }
+  #pager button { width:auto; padding:5px 12px; }
+  #pageInfo { flex:1; text-align:center; font-size:12px; color:var(--muted); }
+  .part-item { padding:6px 8px; border-radius:6px; cursor:pointer; font-size:13px; color:var(--text);
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .part-item:hover { background:var(--hover); }
+  .part-item.active { background:var(--active); color:var(--active-text); }
+  #legend { overflow:auto; flex:1; padding:8px 12px; }
+  .legend-item { display:flex; align-items:center; gap:8px; padding:5px 8px; border-radius:6px; cursor:pointer; font-size:13px; }
+  .legend-item:hover { background:var(--hover); }
+  .legend-item.off { opacity:.35; }
+  .swatch { width:14px; height:14px; border-radius:3px; flex:none; border:1px solid var(--swatch-border); }
+  .legend-item .count { margin-left:auto; color:var(--muted); font-size:11px; }
+  #tooltip { position:absolute; pointer-events:none; background:var(--overlay); border:1px solid var(--line);
+    color:var(--text); padding:6px 10px; border-radius:8px; font-size:13px; transform:translate(12px,12px);
+    display:none; white-space:nowrap; box-shadow:0 6px 20px rgba(0,0,0,.25); z-index:5; backdrop-filter:blur(3px); }
+  #tooltip b { color:var(--accent); }
+  #hint { position:absolute; left:14px; bottom:12px; color:var(--muted); font-size:12px; z-index:4;
+    background:var(--overlay); padding:6px 10px; border-radius:8px; backdrop-filter:blur(3px); }
+  #partid { position:absolute; left:14px; top:12px; font-size:13px; color:var(--muted); z-index:4;
+    background:var(--overlay); padding:6px 10px; border-radius:8px; backdrop-filter:blur(3px); }
+  #viewbar { position:absolute; left:50%; bottom:12px; transform:translateX(-50%); z-index:4;
+    display:flex; align-items:center; gap:8px; background:var(--overlay); border:1px solid var(--line);
+    padding:5px; border-radius:10px; backdrop-filter:blur(3px); }
+  #viewbar .vlbl { font-size:12px; color:var(--muted); padding-left:6px; }
+  #viewbar select { width:auto; padding:6px 8px; }
+  #viewbar #themeBtn { width:auto; padding:6px 10px; font-size:15px; line-height:1; }
+  #drop { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; z-index:6;
+    background:var(--overlay); flex-direction:column; gap:10px; text-align:center; }
+  #drop.hidden { display:none; }
+  #drop .big { font-size:18px; }
+  #drop .sub { color:var(--muted); font-size:13px; max-width:420px; }
+  input[type=text]{ width:100%; background:var(--input); border:1px solid var(--line); color:var(--text);
+    border-radius:7px; padding:8px 10px; font-size:13px; outline:none; }
+  input[type=text]:focus { border-color:var(--accent); }
+  button, label.btn { background:var(--btn); color:var(--text); border:1px solid var(--line); border-radius:7px;
+    padding:8px 10px; font-size:13px; cursor:pointer; width:100%; text-align:center; }
+  button:hover, label.btn:hover { border-color:var(--accent); }
+  button:disabled { opacity:.4; cursor:default; }
+  .row { display:flex; gap:8px; margin-top:8px; }
+  .row > * { flex:1; }
+  .toggle { display:flex; align-items:center; gap:8px; font-size:13px; cursor:pointer; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="canvas-wrap">
+    <div id="partid">no part loaded</div>
+    <div id="tooltip"></div>
+    <div id="hint">drag to orbit · scroll to zoom · right-drag to pan · hover for label · in grid: double-click a part to open</div>
+    <div id="viewbar">
+      <span class="vlbl">Show</span>
+      <select id="gridSel" title="parts to show at once"></select>
+      <button id="themeBtn" title="toggle light / dark">🌙</button>
+    </div>
+    <div id="drop">
+      <div class="big">Drop a <code>*.json</code> part here</div>
+      <div class="sub">Exported with <code>scripts/export_viewer.py</code>. Or use the panel on the right to load by id (needs a local server).</div>
+      <label class="btn" style="width:auto">Choose file…<input id="file" type="file" accept="application/json,.json" hidden></label>
+    </div>
+  </div>
+  <div id="sidebar">
+    <h1>MFGEN <span>Label Viewer</span></h1>
+    <div class="section">
+      <div class="lbl">Dataset folder</div>
+      <select id="datasetSel"></select>
+      <div class="lbl" style="margin-top:12px">Search part</div>
+      <input id="partInput" type="text" placeholder="type e.g. gx_0001 …" autocomplete="off" />
+      <div class="row">
+        <button id="prevBtn" title="previous">◀ prev</button>
+        <button id="nextBtn" title="next">next ▶</button>
+      </div>
+    </div>
+    <div class="lbl" style="padding:10px 16px 0" id="listHdr">Parts</div>
+    <div id="partlist"></div>
+    <div id="pager">
+      <button id="pagePrev">◀</button>
+      <span id="pageInfo">–</span>
+      <button id="pageNext">▶</button>
+    </div>
+    <div class="section">
+      <label class="toggle"><input id="colorToggle" type="checkbox" checked> Color by label</label>
+      <div class="row" style="margin-top:8px">
+        <label class="btn">Load file…<input id="file2" type="file" accept="application/json,.json" hidden></label>
+      </div>
+    </div>
+    <div class="lbl" style="padding:10px 16px 0">Legend (click to toggle)</div>
+    <div id="legend"></div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const wrap = document.getElementById('canvas-wrap');
+const tooltip = document.getElementById('tooltip');
+const legendEl = document.getElementById('legend');
+const partidEl = document.getElementById('partid');
+const dropEl = document.getElementById('drop');
+const themeBtn = document.getElementById('themeBtn');
+const gridSel = document.getElementById('gridSel');
+const GRID_OPTIONS = [1,4,9,16,25,36,49,64,81,100,121,144,169,196,225,256,289,324,361,400,
+  441,484,529,576,625,676,729,784,841,900,961,1000];
+gridSel.innerHTML = GRID_OPTIONS.map(n=> `<option value="${n}">${n===1?'1 (single)':n}</option>`).join('');
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+wrap.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 100000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+const key = new THREE.DirectionalLight(0xffffff, 1.1); key.position.set(1,1.4,0.8); scene.add(key);
+const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(-1,-0.6,-0.9); scene.add(fill);
+let grid = new THREE.GridHelper(1, 20, 0x2a3140, 0x1c222c); scene.add(grid);
+
+function cssVar(name){ return getComputedStyle(document.body).getPropertyValue(name).trim(); }
+function applyTheme(){
+  scene.background = new THREE.Color(cssVar('--scene') || '#0e1116');
+  const light = document.body.classList.contains('light');
+  const ng = new THREE.GridHelper(1, 20, light?0x9aa6b8:0x2a3140, light?0xd7dde6:0x1c222c);
+  ng.scale.copy(grid.scale); ng.position.copy(grid.position); ng.visible = grid.visible;
+  scene.remove(grid); grid.geometry.dispose(); grid.material.dispose(); grid = ng; scene.add(grid);
+  themeBtn.textContent = light ? '☀' : '🌙';
+}
+
+let partGroup = null;
+let gridSize = 1;
+let renderToken = 0;
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let hovered = null;
+const hiddenLabels = new Set();
+let colorByLabel = true;
+
+// deterministic color per label
+const fixedColors = {
+  stock: 0x8a97a8,
+  boss: 0xff8c42, rib: 0xffb703, pocket_with_island: 0xf4a261, island: 0xe9c46a,
+};
+function labelColor(label){
+  if (label in fixedColors) return new THREE.Color(fixedColors[label]);
+  let h = 0; for (let i=0;i<label.length;i++) h = (h*31 + label.charCodeAt(i))>>>0;
+  const hue = (h % 360)/360;
+  const sat = 0.55 + ((h>>9)%30)/100;
+  const lit = 0.52 + ((h>>17)%18)/100;
+  return new THREE.Color().setHSL(hue, sat, lit);
+}
+
+function resize(){
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w/h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+function clearPart(){
+  if (!partGroup) return;
+  partGroup.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material) o.material.dispose(); });
+  scene.remove(partGroup); partGroup = null;
+}
+
+function buildLegend(counts){
+  legendEl.innerHTML = '';
+  [...counts.entries()].sort((a,b)=> a[0].localeCompare(b[0])).forEach(([label,count])=>{
+    const item = document.createElement('div');
+    item.className = 'legend-item' + (hiddenLabels.has(label)?' off':'');
+    const sw = document.createElement('div'); sw.className='swatch';
+    sw.style.background = '#'+labelColor(label).getHexString();
+    const name = document.createElement('div'); name.textContent = label;
+    const c = document.createElement('div'); c.className='count'; c.textContent = count;
+    item.append(sw, name, c);
+    item.onclick = ()=>{
+      if (hiddenLabels.has(label)) hiddenLabels.delete(label); else hiddenLabels.add(label);
+      applyVisibility(); buildLegend(counts);
+    };
+    legendEl.appendChild(item);
+  });
+}
+
+const GREY = new THREE.Color(0x9aa3b0);
+function applyVisibility(){
+  if(!partGroup) return;
+  partGroup.traverse(m=>{
+    if(!m.isMesh) return;
+    if(m.userData.merged) return;  // baked vertex colours (big-grid tiles)
+    m.visible = !hiddenLabels.has(m.userData.label);
+    m.material.color.copy(colorByLabel ? m.userData.baseColor : GREY);
+  });
+}
+
+function makePartMeshes(data, { normalize=false } = {}){
+  const group = new THREE.Group();
+  const c = data.center || [0,0,0];
+  const size = data.size || 100;
+  data.faces.forEach(f=>{
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(f.positions, 3));
+    geo.setIndex(f.indices);
+    geo.computeVertexNormals();
+    geo.translate(-c[0], -c[1], -c[2]);
+    if (normalize) { const s = 1/(size || 1); geo.scale(s, s, s); }
+    const base = labelColor(f.label);
+    const mat = new THREE.MeshStandardMaterial({ color: base.clone(), metalness:0.1, roughness:0.75,
+      side: THREE.DoubleSide, flatShading:true });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.userData = { id:f.id, label:f.label, baseColor:base, partId:data.part_id };
+    group.add(mesh);
+  });
+  return group;
+}
+
+// One merged mesh per part (vertex colours). Used for big grids: 1 draw call
+// per part instead of one per face, so hundreds/thousands stay smooth. Trade-off:
+// no per-face hover/hide (not needed when scanning many parts at once).
+function makePartMerged(data){
+  const size = data.size || 100, c = data.center || [0,0,0], s = 1/(size || 1);
+  const positions = [], colors = [], indices = [];
+  const counts = new Map();
+  let base = 0;
+  data.faces.forEach(f=>{
+    const col = labelColor(f.label);
+    const nv = f.positions.length / 3;
+    for (let i=0;i<f.positions.length;i+=3){
+      positions.push((f.positions[i]-c[0])*s, (f.positions[i+1]-c[1])*s, (f.positions[i+2]-c[2])*s);
+      colors.push(col.r, col.g, col.b);
+    }
+    for (const idx of f.indices) indices.push(idx + base);
+    base += nv;
+    counts.set(f.label, (counts.get(f.label)||0)+1);
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  const mat = new THREE.MeshStandardMaterial({ vertexColors:true, metalness:0.1, roughness:0.75,
+    side: THREE.DoubleSide, flatShading:true });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.userData = { partId:data.part_id, merged:true, labelCounts:counts };
+  const g = new THREE.Group(); g.add(mesh); return g;
+}
+
+function countLabels(groups){
+  const counts = new Map();
+  groups.forEach(g=> g.children.forEach(m=>{
+    if(!m.isMesh) return;
+    if (m.userData.labelCounts) m.userData.labelCounts.forEach((v,k)=> counts.set(k,(counts.get(k)||0)+v));
+    else if (m.userData.label) counts.set(m.userData.label,(counts.get(m.userData.label)||0)+1);
+  }));
+  return counts;
+}
+
+function syncSeg(){ gridSel.value = String(gridSize); }
+
+function loadData(data){
+  gridSize = 1; syncSeg();
+  clearPart();
+  hiddenLabels.clear();
+  partGroup = makePartMeshes(data);
+  scene.add(partGroup);
+
+  const size = data.size || 100;
+  grid.visible = true;
+  grid.scale.setScalar(size*2.2);
+  grid.position.y = -size*0.62;
+  camera.position.set(size*1.4, size*1.1, size*1.6);
+  camera.near = size/500; camera.far = size*500; camera.updateProjectionMatrix();
+  controls.target.set(0,0,0); controls.update();
+
+  partidEl.textContent = (data.part_id||'part') + '  ·  ' + data.faces.length + ' faces';
+  buildLegend(countLabels([partGroup]));
+  applyVisibility();
+  dropEl.classList.add('hidden');
+}
+
+function gridDeflection(n){
+  if (n >= 900) return 4.0;
+  if (n >= 400) return 3.0;
+  if (n >= 196) return 2.2;
+  if (n >= 100) return 1.6;
+  if (n >= 25)  return 1.0;
+  return 0.6;
+}
+
+async function renderGrid(n){
+  const token = ++renderToken;
+  const ds = datasetSel.value;
+  const q = partInput.value.trim();
+
+  // The grid pulls its own id list (can exceed the 500-per-page browse list).
+  let ids = [];
+  try {
+    const r = await api(`/api/parts?dataset=${encodeURIComponent(ds)}&q=${encodeURIComponent(q)}&limit=${n}&offset=${listOffset}`);
+    ids = r.parts;
+  } catch(err){ return; }
+  if(token !== renderToken || !ids.length) return;
+
+  clearPart();
+  hiddenLabels.clear();
+  partGroup = new THREE.Group();
+  scene.add(partGroup);
+  grid.visible = false;
+  dropEl.classList.add('hidden');
+
+  const cols = Math.ceil(Math.sqrt(n));
+  const rows = Math.ceil(ids.length / cols);
+  const spacing = 1.5;
+  const ox = (cols-1)/2*spacing, oz = (rows-1)/2*spacing;
+  const defl = gridDeflection(n);
+  const build = n > 100 ? makePartMerged : (d)=> makePartMeshes(d, { normalize:true });
+
+  const extent = Math.max(cols,rows)*spacing;
+  camera.position.set(extent*0.05, extent*1.25, extent*1.05);
+  camera.near = 0.01; camera.far = extent*80; camera.updateProjectionMatrix();
+  controls.target.set(0,0,0); controls.update();
+
+  // Fetch in small batches so 1000 parts don't fire 1000 requests at once.
+  let done = 0;
+  const BATCH = 24;
+  partidEl.textContent = `grid ${ids.length} parts · loading…`;
+  for (let start = 0; start < ids.length; start += BATCH){
+    if(token !== renderToken) return;
+    const slice = ids.slice(start, start + BATCH);
+    await Promise.all(slice.map((id, k)=>{
+      const i = start + k;
+      const col = i % cols, row = Math.floor(i / cols);
+      return api(`/api/part?dataset=${encodeURIComponent(ds)}&id=${encodeURIComponent(id)}&deflection=${defl}`)
+        .then(data=>{
+          if(token !== renderToken) return;
+          const g = build(data);
+          g.position.set(col*spacing - ox, 0, row*spacing - oz);
+          partGroup.add(g);
+          done++;
+        }).catch(()=>{});
+    }));
+    if(token !== renderToken) return;
+    partidEl.textContent = `grid · ${done}/${ids.length} parts`;
+    buildLegend(countLabels(partGroup.children));
+    applyVisibility();
+  }
+}
+
+renderer.domElement.addEventListener('pointermove', (e)=>{
+  const r = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX-r.left)/r.width)*2-1;
+  pointer.y = -((e.clientY-r.top)/r.height)*2+1;
+  tooltip.style.left = (e.clientX-r.left)+'px';
+  tooltip.style.top = (e.clientY-r.top)+'px';
+});
+
+renderer.domElement.addEventListener('dblclick', ()=>{
+  if(gridSize>1 && hovered && hovered.userData.partId) loadPart(hovered.userData.partId);
+});
+
+function updateHover(){
+  if(!partGroup){ return; }
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObject(partGroup, true);
+  const hit = hits.length ? hits[0].object : null;
+  if (hit !== hovered){
+    if (hovered) hovered.material.emissive.setHex(0x000000);
+    hovered = hit;
+    if (hovered){
+      hovered.material.emissive.setHex(0x3355aa);
+      tooltip.style.display='block';
+      const lab = hovered.userData.label;
+      tooltip.innerHTML = gridSize>1
+        ? `<b>${lab || 'part'}</b> · ${hovered.userData.partId}`
+        : `<b>${lab}</b> · face #${hovered.userData.id}`;
+    } else {
+      tooltip.style.display='none';
+    }
+  }
+}
+
+function animate(){
+  requestAnimationFrame(animate);
+  controls.update();
+  updateHover();
+  renderer.render(scene, camera);
+}
+resize(); animate();
+
+// ---- loading plumbing ----
+function readFile(file){
+  const fr = new FileReader();
+  fr.onload = ()=>{ try { loadData(JSON.parse(fr.result)); } catch(err){ alert('Bad JSON: '+err); } };
+  fr.readAsText(file);
+}
+document.getElementById('file').addEventListener('change', e=>{ if(e.target.files[0]) readFile(e.target.files[0]); });
+document.getElementById('file2').addEventListener('change', e=>{ if(e.target.files[0]) readFile(e.target.files[0]); });
+document.getElementById('colorToggle').addEventListener('change', e=>{ colorByLabel=e.target.checked; applyVisibility(); });
+
+['dragenter','dragover'].forEach(ev=> wrap.addEventListener(ev, e=>{ e.preventDefault(); dropEl.classList.remove('hidden'); }));
+wrap.addEventListener('dragleave', e=>{ if(e.relatedTarget===null && partGroup) dropEl.classList.add('hidden'); });
+wrap.addEventListener('drop', e=>{ e.preventDefault(); if(e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
+
+// ---- dataset browser (needs viewer_server.py) ----
+const datasetSel = document.getElementById('datasetSel');
+const partInput = document.getElementById('partInput');
+const partlistEl = document.getElementById('partlist');
+const listHdr = document.getElementById('listHdr');
+const pageInfo = document.getElementById('pageInfo');
+const pagePrev = document.getElementById('pagePrev');
+const pageNext = document.getElementById('pageNext');
+let currentIds = [];
+let currentId = null;
+let listOffset = 0;
+let listTotal = 0;
+const PAGE = 500;
+
+async function api(path){
+  const res = await fetch(path);
+  if(!res.ok) throw new Error(res.status+' '+res.statusText);
+  return res.json();
+}
+
+async function initDatasets(){
+  try {
+    const { datasets } = await api('/api/datasets');
+    if(!datasets.length) throw new Error('no datasets');
+    datasetSel.innerHTML = datasets.map(d=>`<option value="${d.name}">${d.name} (${d.count})</option>`).join('');
+    const params = new URLSearchParams(location.search);
+    const wantDs = params.get('dataset');
+    if (wantDs && datasets.some(d=>d.name===wantDs)) datasetSel.value = wantDs;
+    else if (datasets.some(d=>d.name==='dataset_10k_fixed')) datasetSel.value = 'dataset_10k_fixed';
+    await refreshList();
+    if (params.get('part')) loadPart(params.get('part'));
+  } catch(err){
+    listHdr.textContent = 'Parts (start viewer_server.py to browse)';
+  }
+}
+
+let searchTimer = null;
+async function refreshList(){
+  const ds = datasetSel.value;
+  const q = partInput.value.trim();
+  try {
+    const { total, offset, parts } = await api(
+      `/api/parts?dataset=${encodeURIComponent(ds)}&q=${encodeURIComponent(q)}&limit=${PAGE}&offset=${listOffset}`);
+    currentIds = parts;
+    listTotal = total;
+    listHdr.textContent = 'Parts';
+    const from = total ? offset + 1 : 0;
+    const to = offset + parts.length;
+    pageInfo.textContent = `${from}–${to} of ${total}`;
+    pagePrev.disabled = offset <= 0;
+    pageNext.disabled = to >= total;
+    partlistEl.innerHTML = '';
+    parts.forEach(id=>{
+      const el = document.createElement('div');
+      el.className = 'part-item' + (id===currentId?' active':'');
+      el.textContent = id;
+      el.onclick = ()=> loadPart(id);
+      partlistEl.appendChild(el);
+    });
+    partlistEl.scrollTop = 0;
+    if (gridSize > 1) renderGrid(gridSize);
+  } catch(err){ /* server not running */ }
+}
+
+async function loadPart(id){
+  const ds = datasetSel.value;
+  try {
+    partidEl.textContent = 'loading '+id+' …';
+    const data = await api(`/api/part?dataset=${encodeURIComponent(ds)}&id=${encodeURIComponent(id)}`);
+    currentId = id;
+    loadData(data);
+    [...partlistEl.children].forEach(c=> c.classList.toggle('active', c.textContent===id));
+    history.replaceState(null,'',`?dataset=${encodeURIComponent(ds)}&part=${encodeURIComponent(id)}`);
+  } catch(err){ alert('Could not load '+id+'\n('+err+')'); }
+}
+
+function step(delta){
+  if(!currentIds.length) return;
+  let i = currentIds.indexOf(currentId);
+  i = (i<0?0:i+delta);
+  if(i<0) i=currentIds.length-1; if(i>=currentIds.length) i=0;
+  loadPart(currentIds[i]);
+}
+
+datasetSel.addEventListener('change', ()=>{ currentId=null; listOffset=0; refreshList(); });
+partInput.addEventListener('input', ()=>{ clearTimeout(searchTimer); listOffset=0; searchTimer=setTimeout(refreshList, 180); });
+partInput.addEventListener('keydown', e=>{ if(e.key==='Enter' && currentIds.length) loadPart(currentIds[0]); });
+document.getElementById('prevBtn').addEventListener('click', ()=> step(-1));
+document.getElementById('nextBtn').addEventListener('click', ()=> step(1));
+pagePrev.addEventListener('click', ()=>{ listOffset=Math.max(0,listOffset-PAGE); refreshList(); });
+pageNext.addEventListener('click', ()=>{ if(listOffset+PAGE<listTotal){ listOffset+=PAGE; refreshList(); } });
+
+gridSel.addEventListener('change', ()=>{
+  gridSize = +gridSel.value;
+  if (gridSize === 1){ if(currentId || currentIds.length) loadPart(currentId || currentIds[0]); }
+  else renderGrid(gridSize);
+});
+themeBtn.addEventListener('click', ()=>{
+  document.body.classList.toggle('light');
+  localStorage.setItem('mfgen-theme', document.body.classList.contains('light') ? 'light' : 'dark');
+  applyTheme();
+});
+
+if (localStorage.getItem('mfgen-theme') === 'light') document.body.classList.add('light');
+applyTheme();
+initDatasets();
+</script>
+</body>
+</html>

@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>MFGEN Face Labeler</title>
+<style>
+  :root {
+    --bg:#0e1116; --panel:#171b22; --line:#262c36; --text:#e6e9ef; --muted:#8b94a3; --accent:#4da3ff;
+    --input:#0e1116; --hover:#1e2430; --btn:#20283a; --active:#20304a; --active-text:#cfe4ff;
+    --overlay:rgba(10,12,16,.7); --swatch-border:rgba(255,255,255,.15); --scene:#0e1116;
+    --sel:#ffb020; --ok:#3ecf8e; --warn:#ff6b6b;
+  }
+  body.light {
+    --bg:#f4f6fa; --panel:#ffffff; --line:#dde2ea; --text:#1a1f28; --muted:#5b6472; --accent:#1a73e8;
+    --input:#f0f2f6; --hover:#eef2f8; --btn:#eef1f6; --active:#d9e6fb; --active-text:#12408f;
+    --overlay:rgba(255,255,255,.8); --swatch-border:rgba(0,0,0,.15); --scene:#e9edf3;
+    --sel:#e08600; --ok:#0f9d58; --warn:#d93025;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--text);
+    font-family: ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif; overflow:hidden; }
+  #app { display:flex; height:100%; }
+  #canvas-wrap { position:relative; flex:1; min-width:0; }
+  canvas { display:block; }
+  #sidebar { width:320px; background:var(--panel); border-left:1px solid var(--line);
+    display:flex; flex-direction:column; }
+  #sidebar h1 { font-size:14px; margin:0; padding:14px 16px; border-bottom:1px solid var(--line);
+    letter-spacing:.5px; font-weight:600; }
+  #sidebar h1 span { color:var(--accent); }
+  .section { padding:12px 16px; border-bottom:1px solid var(--line); }
+  .lbl { font-size:11px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin-bottom:8px; }
+  select, input[type=text] { width:100%; background:var(--input); border:1px solid var(--line); color:var(--text);
+    border-radius:7px; padding:8px 10px; font-size:13px; outline:none; }
+  select:focus, input[type=text]:focus { border-color:var(--accent); }
+  button, label.btn { background:var(--btn); color:var(--text); border:1px solid var(--line); border-radius:7px;
+    padding:8px 10px; font-size:13px; cursor:pointer; text-align:center; }
+  button:hover, label.btn:hover { border-color:var(--accent); }
+  button:disabled { opacity:.4; cursor:default; }
+  .row { display:flex; gap:8px; margin-top:8px; }
+  .row > * { flex:1; }
+  #partlist { overflow:auto; max-height:20vh; padding:4px 12px; border-bottom:1px solid var(--line); }
+  .part-item { padding:6px 8px; border-radius:6px; cursor:pointer; font-size:13px;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .part-item:hover { background:var(--hover); }
+  .part-item.active { background:var(--active); color:var(--active-text); }
+  #selInfo { font-size:13px; color:var(--text); }
+  #selInfo b { color:var(--sel); }
+  #classSearch { margin-bottom:8px; }
+  #classlist { overflow:auto; flex:1; padding:6px 10px; }
+  .class-item { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:6px; cursor:pointer; font-size:13px; }
+  .class-item:hover { background:var(--hover); }
+  .class-item.current { outline:1px solid var(--accent); }
+  .swatch { width:14px; height:14px; border-radius:3px; flex:none; border:1px solid var(--swatch-border); }
+  .class-item .count { margin-left:auto; color:var(--muted); font-size:11px; }
+  #progress { height:6px; border-radius:4px; background:var(--line); overflow:hidden; margin-top:8px; }
+  #progress > div { height:100%; background:var(--ok); width:0%; transition:width .2s; }
+  #tooltip { position:absolute; pointer-events:none; background:var(--overlay); border:1px solid var(--line);
+    color:var(--text); padding:6px 10px; border-radius:8px; font-size:13px; transform:translate(12px,12px);
+    display:none; white-space:nowrap; box-shadow:0 6px 20px rgba(0,0,0,.25); z-index:5; backdrop-filter:blur(3px); }
+  #tooltip b { color:var(--accent); }
+  #hint { position:absolute; left:14px; bottom:12px; color:var(--muted); font-size:12px; z-index:4;
+    background:var(--overlay); padding:6px 10px; border-radius:8px; backdrop-filter:blur(3px); max-width:60%; }
+  #partid { position:absolute; left:14px; top:12px; font-size:13px; color:var(--muted); z-index:4;
+    background:var(--overlay); padding:6px 10px; border-radius:8px; backdrop-filter:blur(3px); }
+  #toast { position:absolute; left:50%; top:14px; transform:translateX(-50%); z-index:8;
+    background:var(--overlay); border:1px solid var(--line); padding:8px 14px; border-radius:8px;
+    font-size:13px; display:none; backdrop-filter:blur(3px); }
+  #viewbar { position:absolute; right:14px; top:12px; z-index:4; display:flex; gap:8px;
+    background:var(--overlay); border:1px solid var(--line); padding:5px; border-radius:10px; backdrop-filter:blur(3px); }
+  #viewbar button { padding:6px 10px; }
+  #drop { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; z-index:6;
+    background:var(--overlay); flex-direction:column; gap:10px; text-align:center; }
+  #drop.hidden { display:none; }
+  #drop .big { font-size:18px; }
+  #drop .sub { color:var(--muted); font-size:13px; max-width:440px; }
+  .toggle { display:flex; align-items:center; gap:8px; font-size:12px; cursor:pointer; color:var(--muted); }
+  kbd { background:var(--btn); border:1px solid var(--line); border-radius:4px; padding:0 5px; font-size:11px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="canvas-wrap">
+    <div id="partid">no part loaded</div>
+    <div id="tooltip"></div>
+    <div id="toast"></div>
+    <div id="viewbar">
+      <button id="fitBtn" title="fit view">⤢ fit</button>
+      <button id="themeBtn" title="toggle light / dark">🌙</button>
+    </div>
+    <div id="hint">left-click a face to select · <kbd>Shift</kbd>+click to add/remove · click empty space to clear · drag to orbit · scroll to zoom · pick a class on the right to label the selection</div>
+    <div id="drop">
+      <div class="big">Open a part to label</div>
+      <div class="sub">Pick a dataset + part on the right (needs <code>viewer_server.py</code>), or drop a viewer <code>*.json</code> file here.</div>
+      <label class="btn" style="width:auto">Choose file…<input id="file" type="file" accept="application/json,.json" hidden></label>
+    </div>
+  </div>
+  <div id="sidebar">
+    <h1>MFGEN <span>Face Labeler</span></h1>
+
+    <div class="section">
+      <div class="lbl">Dataset folder</div>
+      <select id="datasetSel"></select>
+      <div class="lbl" style="margin-top:10px">Search part</div>
+      <input id="partInput" type="text" placeholder="type e.g. EWT1 …" autocomplete="off" />
+    </div>
+    <div id="partlist"></div>
+
+    <div class="section">
+      <div id="selInfo">No face selected</div>
+      <div class="lbl" style="margin-top:10px">Progress</div>
+      <div id="progressText" style="font-size:12px;color:var(--muted)">0 / 0 faces labeled</div>
+      <div id="progress"><div></div></div>
+      <label class="toggle" style="margin-top:10px"><input id="hideUnlabeled" type="checkbox"> dim already-labeled faces</label>
+    </div>
+
+    <div class="section" style="flex:0 0 auto">
+      <div class="lbl">Assign class to selection</div>
+      <input id="classSearch" type="text" placeholder="filter classes… (Enter = assign)" autocomplete="off" />
+    </div>
+    <div id="classlist"></div>
+
+    <div class="section">
+      <div class="row">
+        <button id="saveBtn" title="save labels to server (labels_manual/)">💾 Save</button>
+        <button id="exportBtn" title="download JSON">⬇ Export</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button id="finalizeBtn" title="save + build ground truth + evaluate with the model"
+          style="background:var(--active);color:var(--active-text);border-color:var(--accent)">✔ Finalize &amp; evaluate</button>
+      </div>
+      <div id="finalizeOut" style="display:none;margin-top:10px;font-size:12px;background:var(--input);
+        border:1px solid var(--line);border-radius:8px;padding:10px;line-height:1.5"></div>
+      <div class="row" style="margin-top:8px">
+        <label class="btn" style="flex:1">Load file…<input id="file2" type="file" accept="application/json,.json" hidden></label>
+        <button id="clearAllBtn" title="reset all to unlabeled" style="flex:1">Reset</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+}}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const wrap = document.getElementById('canvas-wrap');
+const tooltip = document.getElementById('tooltip');
+const partidEl = document.getElementById('partid');
+const dropEl = document.getElementById('drop');
+const themeBtn = document.getElementById('themeBtn');
+const toastEl = document.getElementById('toast');
+
+const renderer = new THREE.WebGLRenderer({ antialias:true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+wrap.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.01, 100000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+
+scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+const key = new THREE.DirectionalLight(0xffffff, 1.05); key.position.set(1,1.4,0.8); scene.add(key);
+const fill = new THREE.DirectionalLight(0xffffff, 0.5); fill.position.set(-1,-0.6,-0.9); scene.add(fill);
+let grid = new THREE.GridHelper(1, 20, 0x2a3140, 0x1c222c); scene.add(grid);
+
+function cssVar(name){ return getComputedStyle(document.body).getPropertyValue(name).trim(); }
+function applyTheme(){
+  scene.background = new THREE.Color(cssVar('--scene') || '#0e1116');
+  const light = document.body.classList.contains('light');
+  const ng = new THREE.GridHelper(1, 20, light?0x9aa6b8:0x2a3140, light?0xd7dde6:0x1c222c);
+  ng.scale.copy(grid.scale); ng.position.copy(grid.position); ng.visible = grid.visible;
+  scene.remove(grid); grid.geometry.dispose(); grid.material.dispose(); grid = ng; scene.add(grid);
+  themeBtn.textContent = light ? '☀' : '🌙';
+}
+
+// deterministic color per label (same scheme as the viewer)
+const fixedColors = { stock: 0x8a97a8, boss: 0xff8c42, rib: 0xffb703, pocket_with_island: 0xf4a261, island: 0xe9c46a };
+const UNLABELED = new THREE.Color(0x3a4150);
+function labelColor(label){
+  if (!label || label === 'unlabeled') return UNLABELED.clone();
+  if (label in fixedColors) return new THREE.Color(fixedColors[label]);
+  let h = 0; for (let i=0;i<label.length;i++) h = (h*31 + label.charCodeAt(i))>>>0;
+  const hue = (h % 360)/360;
+  const sat = 0.55 + ((h>>9)%30)/100;
+  const lit = 0.52 + ((h>>17)%18)/100;
+  return new THREE.Color().setHSL(hue, sat, lit);
+}
+
+let partGroup = null;
+let partData = null;
+const labels = new Map();          // face id -> label
+const meshById = new Map();        // face id -> mesh
+const selected = new Set();        // selected face ids
+let dimLabeled = false;
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let hovered = null;
+
+function resize(){
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w/h; camera.updateProjectionMatrix();
+}
+window.addEventListener('resize', resize);
+
+function clearPart(){
+  if (!partGroup) return;
+  partGroup.traverse(o=>{ if(o.geometry) o.geometry.dispose(); if(o.material) o.material.dispose(); });
+  scene.remove(partGroup); partGroup = null;
+  meshById.clear(); selected.clear();
+}
+
+function faceColor(id){
+  const lab = labels.get(id) || 'unlabeled';
+  return labelColor(lab);
+}
+
+function refreshMeshAppearance(id){
+  const m = meshById.get(id); if(!m) return;
+  const base = faceColor(id);
+  m.material.color.copy(base);
+  if (selected.has(id)) {
+    m.material.emissive.set(cssVar('--sel') || '#ffb020');
+    m.material.emissiveIntensity = 0.9;
+  } else if (hovered && hovered.userData.id === id) {
+    m.material.emissive.setHex(0x3355aa); m.material.emissiveIntensity = 0.7;
+  } else {
+    m.material.emissive.setHex(0x000000); m.material.emissiveIntensity = 1.0;
+  }
+  const lab = labels.get(id) || 'unlabeled';
+  m.material.opacity = (dimLabeled && lab !== 'unlabeled' && !selected.has(id)) ? 0.25 : 1.0;
+  m.material.transparent = m.material.opacity < 1.0;
+}
+
+function refreshAll(){ meshById.forEach((_,id)=> refreshMeshAppearance(id)); }
+
+function loadData(data){
+  clearPart();
+  partData = data;
+  labels.clear();
+  partGroup = new THREE.Group();
+  const c = data.center || [0,0,0];
+  data.faces.forEach(f=>{
+    labels.set(f.id, f.label || 'unlabeled');
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(f.positions, 3));
+    geo.setIndex(f.indices);
+    geo.computeVertexNormals();
+    geo.translate(-c[0], -c[1], -c[2]);
+    const mat = new THREE.MeshStandardMaterial({ color: faceColor(f.id), metalness:0.1, roughness:0.75,
+      side: THREE.DoubleSide, flatShading:true });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.userData = { id:f.id, centroid:f.centroid || null };
+    partGroup.add(mesh);
+    meshById.set(f.id, mesh);
+  });
+  scene.add(partGroup);
+
+  const size = data.size || 100;
+  grid.visible = true; grid.scale.setScalar(size*2.2); grid.position.y = -size*0.62;
+  fitView();
+  partidEl.textContent = (data.part_id||'part') + '  ·  ' + data.faces.length + ' faces';
+  dropEl.classList.add('hidden');
+  refreshAll(); buildClassList(); updateSelInfo(); updateProgress();
+}
+
+function fitView(){
+  const size = (partData?.size) || 100;
+  camera.position.set(size*1.4, size*1.1, size*1.6);
+  camera.near = size/500; camera.far = size*500; camera.updateProjectionMatrix();
+  controls.target.set(0,0,0); controls.update();
+}
+
+// ---- selection ----
+let downPos = null;
+renderer.domElement.addEventListener('pointerdown', (e)=>{ downPos = {x:e.clientX, y:e.clientY}; });
+renderer.domElement.addEventListener('pointermove', (e)=>{
+  const r = renderer.domElement.getBoundingClientRect();
+  pointer.x = ((e.clientX-r.left)/r.width)*2-1;
+  pointer.y = -((e.clientY-r.top)/r.height)*2+1;
+  tooltip.style.left = (e.clientX-r.left)+'px';
+  tooltip.style.top = (e.clientY-r.top)+'px';
+});
+renderer.domElement.addEventListener('pointerup', (e)=>{
+  if (!downPos) return;
+  const moved = Math.hypot(e.clientX-downPos.x, e.clientY-downPos.y);
+  downPos = null;
+  if (moved > 4 || !partGroup) return;   // a drag (orbit), not a click
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(partGroup.children, false);
+  const add = e.shiftKey || e.ctrlKey || e.metaKey;
+  if (!hits.length){ if(!add){ selected.clear(); refreshAll(); updateSelInfo(); } return; }
+  const id = hits[0].object.userData.id;
+  if (add){ if (selected.has(id)) selected.delete(id); else selected.add(id); }
+  else { selected.clear(); selected.add(id); }
+  refreshAll(); updateSelInfo();
+});
+
+function updateHover(){
+  if(!partGroup){ return; }
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(partGroup.children, false);
+  const hit = hits.length ? hits[0].object : null;
+  if (hit !== hovered){
+    const prev = hovered; hovered = hit;
+    if (prev) refreshMeshAppearance(prev.userData.id);
+    if (hovered){
+      refreshMeshAppearance(hovered.userData.id);
+      const id = hovered.userData.id;
+      tooltip.style.display='block';
+      tooltip.innerHTML = `face <b>#${id}</b> · ${labels.get(id) || 'unlabeled'}`;
+    } else { tooltip.style.display='none'; }
+  }
+}
+
+function animate(){ requestAnimationFrame(animate); controls.update(); updateHover(); renderer.render(scene, camera); }
+resize(); animate();
+
+// ---- classes / assignment ----
+let CLASSES = [];
+async function loadClasses(){
+  try { const r = await api('/api/labelset'); CLASSES = r.classes || []; }
+  catch { CLASSES = ['stock']; }
+  buildClassList();
+}
+
+function labelCounts(){
+  const counts = new Map();
+  labels.forEach(v=> counts.set(v, (counts.get(v)||0)+1));
+  return counts;
+}
+
+function buildClassList(){
+  const listEl = document.getElementById('classlist');
+  const q = document.getElementById('classSearch').value.trim().toLowerCase();
+  const counts = labelCounts();
+  const opts = ['unlabeled', ...CLASSES];
+  const selLabel = currentSelectionLabel();
+  listEl.innerHTML = '';
+  opts.filter(c => !q || c.toLowerCase().includes(q)).forEach(c=>{
+    const item = document.createElement('div');
+    item.className = 'class-item' + (c === selLabel ? ' current' : '');
+    const sw = document.createElement('div'); sw.className='swatch';
+    sw.style.background = '#'+labelColor(c).getHexString();
+    const name = document.createElement('div'); name.textContent = c; name.style.flex='1';
+    const cnt = document.createElement('div'); cnt.className='count'; cnt.textContent = counts.get(c)||0;
+    item.append(sw, name, cnt);
+    item.onclick = ()=> assignToSelection(c);
+    listEl.appendChild(item);
+  });
+}
+
+function currentSelectionLabel(){
+  if (!selected.size) return null;
+  let lab = null;
+  for (const id of selected){ const l = labels.get(id); if (lab === null) lab = l; else if (lab !== l) return null; }
+  return lab;
+}
+
+function assignToSelection(label){
+  if (!selected.size){ toast('Select a face first'); return; }
+  selected.forEach(id=> labels.set(id, label));
+  refreshAll(); buildClassList(); updateSelInfo(); updateProgress();
+}
+
+document.getElementById('classSearch').addEventListener('input', buildClassList);
+document.getElementById('classSearch').addEventListener('keydown', e=>{
+  if (e.key !== 'Enter') return;
+  const q = e.target.value.trim();
+  if (!q) return;
+  const opts = ['unlabeled', ...CLASSES];
+  const match = opts.find(c=> c.toLowerCase() === q.toLowerCase())
+             || opts.find(c=> c.toLowerCase().includes(q.toLowerCase()))
+             || q;   // fall back to raw text (custom label)
+  assignToSelection(match);
+});
+
+function updateSelInfo(){
+  const el = document.getElementById('selInfo');
+  if (!selected.size){ el.innerHTML = 'No face selected'; return; }
+  const ids = [...selected].sort((a,b)=>a-b);
+  const lab = currentSelectionLabel();
+  el.innerHTML = `<b>${selected.size}</b> face${selected.size>1?'s':''} selected `
+    + `(#${ids.slice(0,8).join(', #')}${ids.length>8?'…':''})`
+    + `<br><span style="color:var(--muted)">current: ${lab === null ? 'mixed' : lab}</span>`;
+}
+
+function updateProgress(){
+  const total = labels.size;
+  let done = 0; labels.forEach(v=>{ if (v && v !== 'unlabeled') done++; });
+  document.getElementById('progressText').textContent = `${done} / ${total} faces labeled`;
+  document.querySelector('#progress > div').style.width = total ? (100*done/total).toFixed(1)+'%' : '0%';
+}
+
+document.getElementById('hideUnlabeled').addEventListener('change', e=>{ dimLabeled = e.target.checked; refreshAll(); });
+document.getElementById('fitBtn').addEventListener('click', fitView);
+
+// ---- export / save ----
+function facesPayload(){
+  return [...labels.entries()].sort((a,b)=>a[0]-b[0]).map(([id,label])=>{
+    const m = meshById.get(id);
+    return { id, label, centroid: m?.userData.centroid || null };
+  });
+}
+
+document.getElementById('exportBtn').addEventListener('click', ()=>{
+  if (!partData){ toast('No part loaded'); return; }
+  const payload = { part_id: partData.part_id, num_faces: labels.size,
+    num_labeled: facesPayload().filter(f=>f.label && f.label!=='unlabeled').length,
+    faces: facesPayload() };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type:'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = `${partData.part_id}_labels.json`; a.click();
+  toast('Exported ' + a.download);
+});
+
+document.getElementById('saveBtn').addEventListener('click', async ()=>{
+  if (!partData){ toast('No part loaded'); return; }
+  try {
+    const res = await fetch('/api/save_labels', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ dataset: datasetSel.value, part_id: partData.part_id, faces: facesPayload() }) });
+    const r = await res.json();
+    if (r.ok) toast(`Saved (${r.num_labeled} labeled) → ${r.path.split(/[\\/]/).pop()}`);
+    else toast('Save failed: ' + (r.error||'?'));
+  } catch(err){ toast('Save needs viewer_server.py'); }
+});
+
+const finalizeBtn = document.getElementById('finalizeBtn');
+const finalizeOut = document.getElementById('finalizeOut');
+finalizeBtn.addEventListener('click', async ()=>{
+  if (!partData){ toast('No part loaded'); return; }
+  const unl = facesPayload().filter(f=> !f.label || f.label==='unlabeled').length;
+  if (unl && !confirm(`${unl} face(s) still unlabeled — finalize anyway?`)) return;
+  finalizeBtn.disabled = true; finalizeBtn.textContent = '… working';
+  finalizeOut.style.display='block'; finalizeOut.innerHTML = 'Saving labels, building ground truth and evaluating…';
+  try {
+    const res = await fetch('/api/finalize', { method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({ dataset: datasetSel.value, part_id: partData.part_id, faces: facesPayload(), evaluate:true }) });
+    const r = await res.json();
+    if (!r.ok){ finalizeOut.innerHTML = `<b style="color:var(--warn)">Failed:</b> ${r.error||'?'}` + (r.detail?`<br><span style="color:var(--muted)">${r.detail}</span>`:''); toast('Finalize failed'); return; }
+    let html = `<b style="color:var(--ok)">✔ Ground truth saved</b> (${r.num_labeled} faces)`;
+    if (r.eval){
+      const e = r.eval;
+      html += `<br>This part: <b>${(e.part_accuracy*100).toFixed(1)}%</b> `
+        + `(${e.part_faces - e.part_mistakes}/${e.part_faces} correct)`
+        + `<br>Whole set: ${(e.overall_accuracy*100).toFixed(1)}% · macro-F1 ${e.overall_macro_f1?.toFixed(3)}`;
+      if ((e.part_top_confusions||[]).length){
+        html += `<br><span style="color:var(--muted)">top misses: `
+          + e.part_top_confusions.map(c=>`${c.true}→${c.predicted} (${c.count})`).join(', ') + `</span>`;
+      }
+    } else if (r.eval_error){ html += `<br><span style="color:var(--warn)">eval error:</span> ${r.eval_error}`; }
+    finalizeOut.innerHTML = html;
+    toast('Finalized');
+  } catch(err){ finalizeOut.innerHTML = `<b style="color:var(--warn)">Finalize needs viewer_server.py</b>`; }
+  finally { finalizeBtn.disabled = false; finalizeBtn.textContent = '✔ Finalize & evaluate'; }
+});
+
+document.getElementById('clearAllBtn').addEventListener('click', ()=>{
+  if (!partData) return;
+  if (!confirm('Reset every face to unlabeled?')) return;
+  labels.forEach((_,id)=> labels.set(id, 'unlabeled'));
+  selected.clear(); refreshAll(); buildClassList(); updateSelInfo(); updateProgress();
+});
+
+let toastTimer = null;
+function toast(msg){
+  toastEl.textContent = msg; toastEl.style.display='block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=> toastEl.style.display='none', 2600);
+}
+
+// ---- file loading ----
+function readFile(file){
+  const fr = new FileReader();
+  fr.onload = ()=>{ try {
+    const d = JSON.parse(fr.result);
+    // accept both a viewer dict (with positions) and a labels-only file (overlay)
+    if (d.faces && d.faces[0] && d.faces[0].positions) loadData(d);
+    else if (partData && d.faces){ d.faces.forEach(f=>{ if(labels.has(f.id)) labels.set(f.id, f.label||'unlabeled'); }); refreshAll(); buildClassList(); updateProgress(); toast('Overlaid labels'); }
+    else toast('Load a part first, then overlay a labels file');
+  } catch(err){ toast('Bad JSON: '+err); } };
+  fr.readAsText(file);
+}
+document.getElementById('file').addEventListener('change', e=>{ if(e.target.files[0]) readFile(e.target.files[0]); });
+document.getElementById('file2').addEventListener('change', e=>{ if(e.target.files[0]) readFile(e.target.files[0]); });
+['dragenter','dragover'].forEach(ev=> wrap.addEventListener(ev, e=>{ e.preventDefault(); dropEl.classList.remove('hidden'); }));
+wrap.addEventListener('dragleave', e=>{ if(e.relatedTarget===null && partGroup) dropEl.classList.add('hidden'); });
+wrap.addEventListener('drop', e=>{ e.preventDefault(); if(e.dataTransfer.files[0]) readFile(e.dataTransfer.files[0]); });
+
+// ---- dataset browser ----
+const datasetSel = document.getElementById('datasetSel');
+const partInput = document.getElementById('partInput');
+const partlistEl = document.getElementById('partlist');
+let currentIds = [];
+let currentId = null;
+
+async function api(path){
+  const res = await fetch(path);
+  if(!res.ok) throw new Error(res.status+' '+res.statusText);
+  return res.json();
+}
+
+async function initDatasets(){
+  try {
+    const { datasets } = await api('/api/datasets');
+    if(!datasets.length) throw new Error('no datasets');
+    datasetSel.innerHTML = datasets.map(d=>`<option value="${d.name}">${d.name} (${d.count}${d.labeled?'':' · unlabeled'})</option>`).join('');
+    const params = new URLSearchParams(location.search);
+    const wantDs = params.get('dataset');
+    if (wantDs && datasets.some(d=>d.name===wantDs)) datasetSel.value = wantDs;
+    await refreshList();
+    if (params.get('part')) loadPart(params.get('part'));
+  } catch(err){ partidEl.textContent = 'start viewer_server.py to browse'; }
+}
+
+let searchTimer = null;
+async function refreshList(){
+  const ds = datasetSel.value;
+  const q = partInput.value.trim();
+  try {
+    const { parts } = await api(`/api/parts?dataset=${encodeURIComponent(ds)}&q=${encodeURIComponent(q)}&limit=500&offset=0`);
+    currentIds = parts;
+    partlistEl.innerHTML = '';
+    parts.forEach(id=>{
+      const el = document.createElement('div');
+      el.className = 'part-item' + (id===currentId?' active':'');
+      el.textContent = id;
+      el.onclick = ()=> loadPart(id);
+      partlistEl.appendChild(el);
+    });
+  } catch(err){ /* server not running */ }
+}
+
+async function loadPart(id){
+  const ds = datasetSel.value;
+  try {
+    partidEl.textContent = 'loading '+id+' …';
+    const data = await api(`/api/part?dataset=${encodeURIComponent(ds)}&id=${encodeURIComponent(id)}`);
+    currentId = id;
+    loadData(data);
+    [...partlistEl.children].forEach(c=> c.classList.toggle('active', c.textContent===id));
+    history.replaceState(null,'',`?dataset=${encodeURIComponent(ds)}&part=${encodeURIComponent(id)}`);
+  } catch(err){ toast('Could not load '+id); }
+}
+
+datasetSel.addEventListener('change', ()=>{ currentId=null; refreshList(); });
+partInput.addEventListener('input', ()=>{ clearTimeout(searchTimer); searchTimer=setTimeout(refreshList, 180); });
+partInput.addEventListener('keydown', e=>{ if(e.key==='Enter' && currentIds.length) loadPart(currentIds[0]); });
+
+themeBtn.addEventListener('click', ()=>{
+  document.body.classList.toggle('light');
+  localStorage.setItem('mfgen-theme', document.body.classList.contains('light') ? 'light' : 'dark');
+  applyTheme(); refreshAll();
+});
+if (localStorage.getItem('mfgen-theme') === 'light') document.body.classList.add('light');
+applyTheme();
+loadClasses();
+initDatasets();
+</script>
+</body>
+</html>

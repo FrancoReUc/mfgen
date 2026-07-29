@@ -1,0 +1,7 @@
+# MFGEN - Machining Feature Generator
+# Geometry kernel (install via conda, NOT pip):
+#   conda install -c conda-forge pythonocc-core=7.9.0
+#
+# Pure-pip dependencies:
+numpy>=1.24
+matplotlib>=3.7

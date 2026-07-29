@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# MFGEN outputs (regenerate with build_dataset.py). Everything under output/ is
+# ignored EXCEPT output/examples/ (see the negations at the bottom of this file).
+output/*
+*.step
+*.stl
+*.blend
+*.png
+!docs/**/*.png
+
+# Large datasets — host on Zenodo, not in git
+**/dataset_30k/
+**/dataset_*/
+
+# Logs and temp meshes
+*.log
+*.meshes/
+*_assembly.step
+*_assembly.assembly.json
+*.scene.json
+
+# Viewer: per-part meshes are regenerated on demand by viewer_server.py
+viewer/parts/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Curated example parts for the viewer — keep these despite the rules above.
+# (Placed last so the negations win over output/*, *.step, dataset_* and *.png.)
+!output/examples/
+!output/examples/step/
+!output/examples/json/
+!output/examples/**/*.step
+!output/examples/**/*.json
+!output/examples/**/*.png

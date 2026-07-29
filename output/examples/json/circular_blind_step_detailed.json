@@ -1,0 +1,66 @@
+{
+  "part_id": "circular_blind_step.step",
+  "faces": [
+    {
+      "id": 0,
+      "plane_nx": 0.0,
+      "plane_ny": 1.0,
+      "plane_nz": 0.0,
+      "plane_px": 7.222,
+      "plane_py": 5.403,
+      "plane_pz": 7.812,
+      "area": 24.318,
+      "aspect_ratio": 1.27,
+      "neighbors": [
+        1
+      ],
+      "nx_cam_ftype": "planar",
+      "n_neighbors": 1,
+      "min_angle": 160.581,
+      "max_angle": 160.581,
+      "perpendicular_neighbors": 0,
+      "label": "circular_blind_step",
+      "feature_group_id": "circular_blind_step_1"
+    },
+    {
+      "id": 1,
+      "plane_nx": -0.0,
+      "plane_ny": -0.943,
+      "plane_nz": -0.332,
+      "plane_px": 7.222,
+      "plane_py": 3.083,
+      "plane_pz": 7.266,
+      "area": 33.679,
+      "aspect_ratio": 1.0,
+      "neighbors": [
+        0
+      ],
+      "nx_cam_ftype": "cylindrical",
+      "n_neighbors": 1,
+      "min_angle": 160.581,
+      "max_angle": 160.581,
+      "perpendicular_neighbors": 0,
+      "label": "circular_blind_step",
+      "feature_group_id": "circular_blind_step_1"
+    },
+    {
+      "id": 2,
+      "plane_nx": 0.0,
+      "plane_ny": 0.636,
+      "plane_nz": 0.772,
+      "plane_px": 7.222,
+      "plane_py": 6.968,
+      "plane_pz": 9.982,
+      "area": 0.313,
+      "aspect_ratio": 1.0,
+      "neighbors": [],
+      "nx_cam_ftype": "cylindrical",
+      "n_neighbors": 0,
+      "min_angle": 0.0,
+      "max_angle": 0.0,
+      "perpendicular_neighbors": 0,
+      "label": "circular_blind_step",
+      "feature_group_id": "circular_blind_step_1"
+    }
+  ]
+}

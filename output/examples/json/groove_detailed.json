@@ -1,0 +1,157 @@
+{
+  "part_id": "groove.step",
+  "faces": [
+    {
+      "id": 0,
+      "plane_nx": -1.0,
+      "plane_ny": 0.0,
+      "plane_nz": 0.0,
+      "plane_px": 0.0,
+      "plane_py": 5.0,
+      "plane_pz": 6.3,
+      "area": 232.505,
+      "aspect_ratio": 1.0,
+      "neighbors": [
+        1,
+        2
+      ],
+      "nx_cam_ftype": "cylindrical",
+      "n_neighbors": 2,
+      "min_angle": 90.0,
+      "max_angle": 90.0,
+      "perpendicular_neighbors": 2,
+      "label": "stock",
+      "feature_group_id": "stock_1"
+    },
+    {
+      "id": 1,
+      "plane_nx": -0.0,
+      "plane_ny": -0.0,
+      "plane_nz": -1.0,
+      "plane_px": 5.0,
+      "plane_py": 5.0,
+      "plane_pz": 2.599,
+      "area": 14.384,
+      "aspect_ratio": 1.0,
+      "neighbors": [
+        0,
+        3
+      ],
+      "nx_cam_ftype": "planar",
+      "n_neighbors": 2,
+      "min_angle": 90.0,
+      "max_angle": 90.0,
+      "perpendicular_neighbors": 2,
+      "label": "groove",
+      "feature_group_id": "groove_1"
+    },
+    {
+      "id": 2,
+      "plane_nx": 0.0,
+      "plane_ny": 0.0,
+      "plane_nz": 1.0,
+      "plane_px": 5.0,
+      "plane_py": 5.0,
+      "plane_pz": 10.0,
+      "area": 78.54,
+      "aspect_ratio": 1.0,
+      "neighbors": [
+        0
+      ],
+      "nx_cam_ftype": "planar",
+      "n_neighbors": 1,
+      "min_angle": 90.0,
+      "max_angle": 90.0,
+      "perpendicular_neighbors": 1,
+      "label": "stock",
+      "feature_group_id": "stock_1"
+    },
+    {
+      "id": 3,
+      "plane_nx": -1.0,
+      "plane_ny": 0.0,
+      "plane_nz": 0.0,
+      "plane_px": 0.481,
+      "plane_py": 5.0,
+      "plane_pz": 1.898,
+      "area": 39.839,
+      "aspect_ratio": 1.0,
+      "neighbors": [
+        1,
+        4
+      ],
+      "nx_cam_ftype": "cylindrical",
+      "n_neighbors": 2,
+      "min_angle": 90.0,
+      "max_angle": 90.0,
+      "perpendicular_neighbors": 2,
+      "label": "groove",
+      "feature_group_id": "groove_1"
+    },
+    {
+      "id": 4,
+      "plane_nx": 0.0,
+      "plane_ny": 0.0,
+      "plane_nz": 1.0,
+      "plane_px": 5.0,
+      "plane_py": 5.0,
+      "plane_pz": 1.196,
+      "area": 14.384,
+      "aspect_ratio": 1.0,
+      "neighbors": [
+        3,
+        5
+      ],
+      "nx_cam_ftype": "planar",
+      "n_neighbors": 2,
+      "min_angle": 90.0,
+      "max_angle": 90.0,
+      "perpendicular_neighbors": 2,
+      "label": "groove",
+      "feature_group_id": "groove_1"
+    },
+    {
+      "id": 5,
+      "plane_nx": -1.0,
+      "plane_ny": 0.0,
+      "plane_nz": 0.0,
+      "plane_px": 0.0,
+      "plane_py": 5.0,
+      "plane_pz": 0.598,
+      "area": 37.574,
+      "aspect_ratio": 1.0,
+      "neighbors": [
+        4,
+        6
+      ],
+      "nx_cam_ftype": "cylindrical",
+      "n_neighbors": 2,
+      "min_angle": 90.0,
+      "max_angle": 90.0,
+      "perpendicular_neighbors": 2,
+      "label": "stock",
+      "feature_group_id": "stock_1"
+    },
+    {
+      "id": 6,
+      "plane_nx": -0.0,
+      "plane_ny": -0.0,
+      "plane_nz": -1.0,
+      "plane_px": 5.0,
+      "plane_py": 5.0,
+      "plane_pz": 0.0,
+      "area": 78.54,
+      "aspect_ratio": 1.0,
+      "neighbors": [
+        5
+      ],
+      "nx_cam_ftype": "planar",
+      "n_neighbors": 1,
+      "min_angle": 90.0,
+      "max_angle": 90.0,
+      "perpendicular_neighbors": 1,
+      "label": "stock",
+      "feature_group_id": "stock_1"
+    }
+  ]
+}
