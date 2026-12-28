@@ -13,6 +13,7 @@ from .base import MachiningFeature, register
 class SlantedThroughHole(MachiningFeature):
     name = "slanted_through_hole"
     operation = "cut"
+    uses_face_placement = False
 
     def make_tool(self, dims: StockDims, rng: random.Random) -> TopoDS_Shape:
         return make_slanted_through_hole_tool(dims, rng)

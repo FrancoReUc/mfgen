@@ -152,7 +152,7 @@ def plot_label_distribution(
     counts = np.array([dist.feature_counts[name] for name in labels], dtype=float)
     total = counts.sum()
 
-    # Slightly wider/taller canvas + smaller type so many klassen stay readable.
+    # Slightly wider/taller canvas + smaller type so many classes stay readable.
     fig, axes = plt.subplots(1, 2, figsize=(16, 9))
 
     ax_bar = axes[0]
@@ -237,7 +237,7 @@ def emit_dataset_stats(
     print(f"Label distribution : {png_path}")
     print(
         f"  {dist.n_parts} parts, {dist.n_features} features, "
-        f"{len(dist.feature_counts)} klassen"
+        f"{len(dist.feature_counts)} classes"
     )
     for label, count in dist.sorted_features()[:12]:
         parts = dist.part_counts.get(label, 0)

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import random
 
 from OCC.Core.BRepAlgoAPI import BRepAlgoAPI_Fuse
@@ -24,6 +25,7 @@ CLEARANCE = 1.5
 MIN_RADIUS = 0.8
 TOP_MARGIN = 1.0
 BOTTOM_MARGIN = 1.0
+SLANT_EDGE_MARGIN = 0.07
 
 # Coaxial holes: author at stock XY center; UV placement sets the final pose.
 _AXISYMMETRIC_HOLE_FEATURES = frozenset(
@@ -112,19 +114,40 @@ def make_blind_hole_tool(dims: StockDims, rng: random.Random) -> TopoDS_Shape:
     return _cylinder_along_z(cx, cy, dims.dz + TOP_MARGIN, radius, depth + TOP_MARGIN)
 
 def make_slanted_through_hole_tool(dims: StockDims, rng: random.Random) -> TopoDS_Shape:
-    """Cylinder at random tilt through the stock (MFGEN extension)."""
-    max_r = min(dims.dx, dims.dy, dims.dz) / 3 - CLEARANCE
+    """Tilted cylinder entering one face and leaving through the opposite one.
+
+    Built directly in stock coordinates (no face placement). Both mouths stay
+    clear of the face edges and the axis is visibly off the face normal.
+    """
+    extent = (dims.dx, dims.dy, dims.dz)
+    max_r = min(extent) / 3 - CLEARANCE
     if max_r < MIN_RADIUS:
         raise ValueError("Stock too small for slanted_through_hole")
     radius = pick_drill_radius(rng, max_r * 0.4, dims.dim_mode, MIN_RADIUS)
-    cx, cy = _pick_center_xy(dims, radius, rng)
-    cz = rng.uniform(CLEARANCE + radius, dims.dz - CLEARANCE - radius)
-    tilt = rng.uniform(0.25, 0.65)
-    sign = rng.choice((-1, 1))
-    direction = gp_Dir(tilt * sign, tilt * 0.3 * rng.choice((-1, 1)), 1.0)
-    length = max(dims.dx, dims.dy, dims.dz) * 1.5
-    ax = gp_Ax2(gp_Pnt(cx, cy, cz), direction)
-    return BRepPrimAPI_MakeCylinder(ax, radius, length).Shape()
+    axis = rng.randrange(3)
+    side = [i for i in range(3) if i != axis]
+    # A tilted mouth is an ellipse, up to about 20% longer than the radius.
+    keep = SLANT_EDGE_MARGIN * min(extent) + 1.2 * radius
+    entry = [0.0, 0.0, 0.0]
+    exit_ = [0.0, 0.0, 0.0]
+    exit_[axis] = extent[axis]
+    for _ in range(50):
+        for i in side:
+            entry[i] = rng.uniform(keep, extent[i] - keep)
+            exit_[i] = rng.uniform(keep, extent[i] - keep)
+        tilt = math.hypot(*(exit_[i] - entry[i] for i in side)) / extent[axis]
+        if 0.2 <= tilt <= 0.6:
+            break
+    else:
+        raise ValueError("No tilt fits slanted_through_hole in this stock")
+    step = [exit_[i] - entry[i] for i in range(3)]
+    length = math.sqrt(sum(v * v for v in step))
+    unit = [v / length for v in step]
+    # Overshoot both faces so the cut is clean.
+    over = 3 * radius
+    start = gp_Pnt(*(entry[i] - unit[i] * over for i in range(3)))
+    ax = gp_Ax2(start, gp_Dir(*unit))
+    return BRepPrimAPI_MakeCylinder(ax, radius, length + 2 * over).Shape()
 
 
 def make_counterbore_hole_tool(dims: StockDims, rng: random.Random) -> TopoDS_Shape:

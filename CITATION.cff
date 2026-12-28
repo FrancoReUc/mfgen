@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it."
+title: "MFGEN: synthetic CAD dataset generator for machining feature recognition"
+type: software
+authors:
+  - name: "Franco"
+repository-code: "https://github.com/FrancoReUc/mfgen"
+license: MIT
+keywords:
+  - machining feature recognition
+  - synthetic data
+  - CAD
+  - B-rep
+  - graph neural networks

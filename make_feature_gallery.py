@@ -83,7 +83,7 @@ def main() -> None:
                 counts[lab] = counts.get(lab, 0) + 1
             entry["face_counts"] = counts
 
-            if counts.get(name, 0) == 0:
+            if not any(lab == name or lab.startswith(name + "_form_") for lab in counts):
                 raise RuntimeError(f"no face labelled {name!r}")
 
             ok += 1

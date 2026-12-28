@@ -25,6 +25,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+from labels import ALL_LABEL_NAMES  # noqa: E402
 from scripts.export_viewer import build_viewer_dict  # noqa: E402
 
 VIEWER_DIR = ROOT / "viewer"
@@ -44,7 +45,7 @@ def _labelset() -> list[str]:
             return list(classes)
     except Exception:
         pass
-    return ["stock", "unlabeled"]
+    return [*ALL_LABEL_NAMES, "unlabeled"]
 
 
 def _labeler_cfg(dataset: str) -> dict | None:
@@ -157,11 +158,25 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(body)
 
+    def _local_request(self) -> bool:
+        """Only this machine's viewer page may talk to the server.
+
+        The Host check blocks DNS rebinding; the Origin check blocks other web
+        sites from posting to it while it runs.
+        """
+        port = self.server.server_address[1]
+        hosts = {f"localhost:{port}", f"127.0.0.1:{port}"}
+        origin = self.headers.get("Origin")
+        return self.headers.get("Host") in hosts and (
+            origin is None or origin in {f"http://{h}" for h in hosts}
+        )
+
     def do_GET(self):
+        if not self._local_request():
+            return self._send(403, {"error": "forbidden"})
         u = urlparse(self.path)
         q = parse_qs(u.query)
 
@@ -182,8 +197,11 @@ class Handler(BaseHTTPRequestHandler):
             if ds not in {d["name"] for d in _datasets()}:
                 return self._send(404, {"error": "unknown dataset"})
             query = (q.get("q") or [""])[0].strip().lower()
-            limit = int((q.get("limit") or ["300"])[0])
-            offset = max(0, int((q.get("offset") or ["0"])[0]))
+            try:
+                limit = max(1, int((q.get("limit") or ["300"])[0]))
+                offset = max(0, int((q.get("offset") or ["0"])[0]))
+            except ValueError:
+                return self._send(400, {"error": "bad params"})
             ids = _part_ids(ds)
             if query:
                 ids = tuple(i for i in ids if query in i.lower())
@@ -193,7 +211,10 @@ class Handler(BaseHTTPRequestHandler):
         if u.path == "/api/part":
             ds = (q.get("dataset") or [""])[0]
             pid = (q.get("id") or [""])[0]
-            defl = float((q.get("deflection") or ["0.4"])[0])
+            try:
+                defl = float((q.get("deflection") or ["0.4"])[0])
+            except ValueError:
+                return self._send(400, {"error": "bad params"})
             if not PART_RE.match(ds) or not PART_RE.match(pid):
                 return self._send(400, {"error": "bad params"})
             step = OUTPUT_DIR / ds / "step" / f"{pid}.step"
@@ -220,7 +241,7 @@ class Handler(BaseHTTPRequestHandler):
         # static assets under viewer/
         rel = u.path.lstrip("/")
         target = (VIEWER_DIR / rel).resolve()
-        if str(target).startswith(str(VIEWER_DIR.resolve())) and target.is_file():
+        if target.is_relative_to(VIEWER_DIR.resolve()) and target.is_file():
             ctype = "application/json" if target.suffix == ".json" else "text/plain"
             return self._serve_file(target, ctype)
         return self._send(404, {"error": "not found"})
@@ -240,6 +261,9 @@ class Handler(BaseHTTPRequestHandler):
         return out_path
 
     def do_POST(self):
+        content_type = self.headers.get("Content-Type", "")
+        if not self._local_request() or not content_type.startswith("application/json"):
+            return self._send(403, {"error": "forbidden"})
         u = urlparse(self.path)
         if u.path not in ("/api/save_labels", "/api/finalize"):
             return self._send(404, {"error": "not found"})

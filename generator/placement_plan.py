@@ -28,6 +28,9 @@ import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Literal, Sequence, Tuple
 
+from OCC.Core.BRepAlgoAPI import BRepAlgoAPI_Common
+from OCC.Core.BRepPrimAPI import BRepPrimAPI_MakeBox
+
 from . import scaling as sc
 from .build_context import (
     PASSAGE_FEATURES,
@@ -154,8 +157,12 @@ FIXED_CANONICAL_FEATURES = ROTATABLE_THROUGH_STEP_FEATURES
 CIRCULAR_THROUGH_SLOT_FEATURES = frozenset({"circular_through_slot"})
 
 FACE_MARGIN = 0.12
-ATTEMPTS_PER_FEATURE = 80
+ATTEMPTS_PER_FEATURE = 240
 CONTAIN_TOL = 0.5
+# Round holes keep this fraction of the stock size between their rim and the
+# edges of the mouth face, so they do not break into the neighbouring wall.
+HOLE_EDGE_MARGIN = 0.07
+ROUND_HOLE_FEATURES = COAXIAL_Z_HOLE_FEATURES | {"slanted_through_hole", "Oring"}
 
 # Passage tunnels pierce along the mouth face normal (any of the six faces).
 THROUGH_AXIS_FACES: Tuple[FaceId, ...] = TUNNEL_MOUTH_FACES
@@ -224,6 +231,8 @@ def reorder_features(features: Sequence[str]) -> List[str]:
 
 
 def _needs_plan(name: str) -> bool:
+    if name == "slanted_through_hole":
+        return True  # builds its own pose, but must still avoid other features
     feat = FEATURE_REGISTRY.get(name)
     if feat is None:
         return False
@@ -259,6 +268,23 @@ class _PlacementTracker:
     def _fits(self, box: OccupancyBox) -> bool:
         gap = self._gap()
         return not any(overlaps_3d(box, other, gap) for other in self.boxes)
+
+    def _clear_of_edges(self, name: str, box: OccupancyBox, face: FaceId) -> bool:
+        """Round holes must not come close to the edges of their mouth face."""
+        if name not in ROUND_HOLE_FEATURES:
+            return True
+        extent = (self.dims.dx, self.dims.dy, self.dims.dz)
+        bounds = (
+            (box.x_min, box.x_max),
+            (box.y_min, box.y_max),
+            (box.z_min, box.z_max),
+        )
+        margin = HOLE_EDGE_MARGIN * min(extent)
+        return all(
+            lo >= margin and hi <= extent[axis] - margin
+            for axis, (lo, hi) in enumerate(bounds)
+            if axis != _AXIS_INDEX[face[1]]
+        )
 
     def _contained(self, box: OccupancyBox, free_axis: int) -> bool:
         """Reject tools that poke out a stock wall they shouldn't.
@@ -768,9 +794,22 @@ class _PlacementTracker:
         is_rect_blind = name in RECTANGULAR_BLIND_SLOT_FEATURES
         is_through_groove = name in THROUGH_GROOVE_FEATURES
 
-        for _ in range(ATTEMPTS_PER_FEATURE):
+        for attempt in range(ATTEMPTS_PER_FEATURE):
             tool_seed = self.rng.randrange(1, 2_000_000_000)
             sampled = sample_feature_dims(name, self.dims, self.rng)
+
+            if name == "slanted_through_hole":
+                self.ctx.current_feature = name
+                try:
+                    tool = feat.make_tool(self.dims, random.Random(tool_seed))
+                    stock = BRepPrimAPI_MakeBox(self.dims.dx, self.dims.dy, self.dims.dz).Shape()
+                    box = _bbox_to_occ(shape_bbox(BRepAlgoAPI_Common(tool, stock).Shape()))
+                except ValueError:
+                    continue
+                if not self._fits(box):
+                    continue
+                self._register_box(box)
+                return PlacementSpec(face="+Z", spin=0, tool_seed=tool_seed)
 
             if is_end_blind:
                 mouth, end = pick_adjacent_corner_pair(self.rng)
@@ -919,6 +958,8 @@ class _PlacementTracker:
                 box = self._measure_passage(feat, spec)
                 if box is None or not self._fits(box):
                     continue
+                if not self._clear_of_edges(name, box, spec.face):
+                    continue
                 free_axis = _AXIS_INDEX[spec.face[1]]
                 if not self._contained(box, free_axis):
                     continue
@@ -927,6 +968,9 @@ class _PlacementTracker:
 
             else:  # UV feature (pocket / hole / slot / …)
                 face, spin, u, v = self._pick_face_uv(feat)
+                if name in ROUND_HOLE_FEATURES and attempt >= ATTEMPTS_PER_FEATURE // 2:
+                    # A wide mouth only fits near the middle of the face.
+                    u, v = 0.5 + 0.3 * (u - 0.5), 0.5 + 0.3 * (v - 0.5)
                 spec = PlacementSpec(
                     face=face,
                     spin=spin,
@@ -941,7 +985,7 @@ class _PlacementTracker:
             )
             if box is None:
                 continue
-            if not self._fits(box):
+            if not self._fits(box) or not self._clear_of_edges(name, box, spec.face):
                 continue
             # Containment guard. Steps (fixed canonical) legitimately break out of
             # two faces, so they are exempt. Passages may only exit along the Y

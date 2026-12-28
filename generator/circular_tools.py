@@ -44,7 +44,10 @@ def make_circular_through_slot_tool(dims: StockDims, rng: random.Random) -> Topo
 
     max_width = min(dims.dy - 2 * CLEARANCE, sc.max_open_groove_width(dims))
     max_depth = min(dims.dz - CLEARANCE, sc.max_open_groove_depth(dims))
-    if max_width < MIN_SIZE or max_depth < MIN_SIZE:
+    # The limits scale with the stock, so the minimum has to scale too: a fixed
+    # MIN_SIZE is larger than the maximum width on stock below about 14 mm.
+    min_width = min(MIN_SIZE, sc.min_width(dims))
+    if max_width < min_width or max_depth < min_width / 2:
         raise ValueError("Stock too small for circular_through_slot")
 
     ctx = get_build_context()
@@ -55,7 +58,7 @@ def make_circular_through_slot_tool(dims: StockDims, rng: random.Random) -> Topo
         if cy is None:
             cy = rng.uniform(CLEARANCE + width / 2, dims.dy - CLEARANCE - width / 2)
     else:
-        width = pick_end_mill_width(rng, MIN_SIZE, max_width, dims.dim_mode)
+        width = pick_end_mill_width(rng, min_width, max_width, dims.dim_mode)
         depth = min(width / 2.0, max_depth)
         cy = rng.uniform(CLEARANCE + width / 2, dims.dy - CLEARANCE - width / 2)
 

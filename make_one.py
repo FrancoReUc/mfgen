@@ -86,7 +86,8 @@ def main() -> None:
     print("Ground-truth label counts:", label_counts)
 
     for feat in args.features:
-        if label_counts.get(feat, 0) == 0:
+        # "passfeder" picks one of its forms, so its faces are labelled passfeder_form_*.
+        if not any(label == feat or label.startswith(feat + "_form_") for label in label_counts):
             raise SystemExit(f"FAIL: no face labelled {feat!r} — feature may not have cut correctly")
 
     print("Schema OK - all faces have the required fields.")

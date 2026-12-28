@@ -11,7 +11,7 @@ from __future__ import annotations
 
 STOCK = "stock"
 
-# --- 16 klassen (MFCAD / GNN training set) ---
+# --- 16 classes (MFCAD / GNN training set) ---
 FEATURE_NAMES = [
     "stock",                      # 0
     "chamfer",                    # 1
