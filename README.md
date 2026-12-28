@@ -8,6 +8,8 @@ Unlike rule-based classifiers that guess labels after the fact, MFGEN assigns
 every face label **at creation time**: when a pocket is cut, OpenCASCADE's
 boolean result tells us which faces are stock and which belong to the new feature.
 
+![Three parts gaining features one by one, each new face coloured by its label](docs/mfgen.gif)
+
 ## Authors
 
 | | |
